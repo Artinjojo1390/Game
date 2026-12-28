@@ -26,7 +26,12 @@ input{background:var(--bg);color:var(--ink)}
 @media (prefers-reduced-motion:reduce){#up:not([hidden]){animation:none}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div class="box" id="menu"><h1>آخرین مدار هستی</h1><p>زنده بمون. تنها یا با دوستات.</p><h3 style="color:#ffd60a;margin:0">🪙 <span id="wallet">0</span> کوین</h3>
+<div class="box" id="auth" hidden><h2>ورود به بازی</h2>
+<input id="user" maxlength="16" dir="ltr" autocomplete="username" placeholder="username">
+<input id="pass" type="password" dir="ltr" autocomplete="current-password" placeholder="password">
+<button id="login">ورود</button><button class="alt" id="reg">ساخت اکانت جدید</button><button onclick="show('menu')">فعلاً مهمان</button>
+<p id="amsg">اسم کاربری: حروف انگلیسی و عدد. رمز: حداقل ۶ تا.</p></div>
+<div class="box" id="menu" hidden><p id="hello"></p><button id="acc" onclick="account()">ورود / ساخت اکانت</button><h1>آخرین مدار هستی</h1><p>زنده بمون. تنها یا با دوستات.</p><h3 style="color:#ffd60a;margin:0">🪙 <span id="wallet">0</span> کوین</h3>
 <button id="solo">تک‌نفره</button>
 <button class="alt" onclick="show('multi')">آنلاین با دوستان</button><button onclick="$('set').hidden=false">⚙️ تنظیمات</button><div class="by">ADA_JOJO</div></div>
 <div class="box" id="multi" hidden><h2>بازی آنلاین</h2>
@@ -48,23 +53,24 @@ input{background:var(--bg);color:var(--ink)}
 <div class="box" id="over" hidden><h1>پایان</h1><p id="score"></p><button onclick="toMenu()">بازگشت به منو</button></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d'),W=2600,R=Math.random;
-const UP=['💥 قدرت تیر','⚡ سرعت شلیک','🔱 تیر اضافه','👟 سرعت حرکت','❤️ ترمیم و جان بیشتر','🧲 آهنربای کریستال'];
+const UP=['💥 قدرت تیر','⚡ سرعت شلیک','🔱 تیر اضافه','👟 سرعت حرکت','❤️ ترمیم و جان بیشتر','🧲 آهنربای کریستال','🗡️ تیغه چرخان','🚀 موشک ردیاب','⚡ میدان برق'];
 let net=null,room=null,host=false,on=false,peers=[],world=null,sim=null,level=1,picks=0;
 const me={x:W/2,y:W/2,u:[0,0,0,0,0,0,0,0,0]},keys={};let stick=null;
 // آدرس دیتابیس Firebase خودت رو بین دو تا گیومه بذار
 const DB_URL="https://servers-33c54-default-rtdb.europe-west1.firebasedatabase.app/";
 function load(u){return new Promise((ok,no)=>{const t=document.createElement('script');t.src=u;t.onload=ok;t.onerror=no;document.head.append(t)})}
 const ready=(async()=>{if(!DB_URL.startsWith('https://'))return;
- const B='https://www.gstatic.com/firebasejs/10.12.2/';await load(B+'firebase-app-compat.js');await load(B+'firebase-database-compat.js');
- firebase.initializeApp({databaseURL:DB_URL});const db=firebase.database();
+ const B='https://www.gstatic.com/firebasejs/10.12.2/';await load(B+'firebase-app-compat.js');await load(B+'firebase-database-compat.js');await load(B+'firebase-auth-compat.js');
+ firebase.initializeApp({apiKey:'AIzaSyCW5U7Mg3Q-1BKfAVDd6_r7fp0NSl2b4N4',authDomain:'servers-33c54.firebaseapp.com',databaseURL:DB_URL});const db=firebase.database();
  net={join:async name=>{const ref=db.ref('rooms/'+name),self=ref.push(),cache={};await self.onDisconnect().remove();
   return{presence:p=>self.set(JSON.stringify(p)),leave:()=>{ref.off();return self.remove()},
   onPeers:cb=>ref.on('value',snap=>{cb({peers:Object.entries(snap.val()||{}).map(([k,v])=>{
    if(!cache[k]||cache[k].raw!==v){let o={};try{o=JSON.parse(v)||{}}catch(e){}cache[k]={raw:v,o}}
    return{peer:k,sameTab:k===self.key,presence:cache[k].o}})})},()=>alert('دسترسی دیتابیس رد شد. Rules رو چک کن.'))}}};
-})().catch(()=>null);
+ watchUser();
+})().catch(()=>{$('amsg').textContent='به سرور وصل نشد. VPN رو چک کن.'});
 const nm=()=>$('name').value.trim()||'خلبان';
-const show=id=>['menu','multi','lobby','over','set'].forEach(i=>$(i).hidden=i!==id);
+const show=id=>['auth','menu','multi','lobby','over','set'].forEach(i=>$(i).hidden=i!==id);
 const rd=l=>l.map(v=>v.map(Math.round)),pack=w=>({...w,e:rd(w.e),b:rd(w.b),g:rd(w.g)});
 function send(){if(!room)return;const p={n:nm(),x:me.x|0,y:me.y|0,u:me.u,h:host?1:0,w:host&&world&&(on||world.over)?pack(world):null};room.presence(p).catch(()=>{
  if(p.w)room.presence({...p,w:{...p.w,e:p.w.e.slice(0,50),b:p.w.b.slice(0,30),g:p.w.g.slice(0,30)}}).catch(()=>{})})}
@@ -108,6 +114,10 @@ function step(dt){
    let t=null,best=520;for(const e of w.e){const d=Math.hypot(e[0]-p.x,e[1]-p.y);if(d<best){best=d;t=e}}
    if(t&&q.cd<=0){q.cd=.55/(1+u(1)*.22);const a=Math.atan2(t[1]-p.y,t[0]-p.x),n=1+u(2);
     for(let i=0;i<n&&w.b.length<60;i++){const an=a+(i-(n-1)/2)*.17;w.b.push([p.x|0,p.y|0,Math.cos(an)*600|0,Math.sin(an)*600|0,10+u(0)*6,9])}}}
+  if(q.hp>0){const n=Math.min(u(6),5),f=Math.min(u(8),5),m=Math.min(u(7),5);w.a=s.t;
+   for(let i=0;i<n;i++){const an=s.t*3+i*6.283/n,bx=p.x+Math.cos(an)*75,by=p.y+Math.sin(an)*75;for(const e of w.e)if(Math.hypot(e[0]-bx,e[1]-by)<SIZE[e[2]]+14)e[3]-=90*dt}
+   if(f)for(const e of w.e)if(Math.hypot(e[0]-p.x,e[1]-p.y)<80+f*14)e[3]-=12*f*dt;
+   q.mc=(q.mc||0)-dt;if(m&&w.e.length&&q.mc<=0&&w.b.length<60){q.mc=2.2-m*.25;w.b.push([p.x,p.y,0,-450,40+m*20,14,1])}}
   w.p[p.id==='me'?'h':p.id]=[Math.max(0,q.hp|0),150+25*u(4)];
  }
  if(!alive.length){w.over=1;on=false;send();end();return}
@@ -121,7 +131,9 @@ function step(dt){
  for(const a of alive)if(a.q.hp<=0)a.q.dead=10;
  for(let i=0;i<w.e.length;i++)for(let j=i+1;j<w.e.length;j++){const a=w.e[i],c=w.e[j],x=c[0]-a[0],y=c[1]-a[1],d=Math.hypot(x,y),min=(SIZE[a[2]]+SIZE[c[2]])*.9;
   if(d<min){const px=d?x/d:1,py=d?y/d:0,k=(min-d)*.25;a[0]-=px*k;a[1]-=py*k;c[0]+=px*k;c[1]+=py*k}}
- w.b=w.b.filter(b=>{const ox=b[0],oy=b[1],vx=b[2]*dt,vy=b[3]*dt;b[0]+=vx;b[1]+=vy;b[5]-=dt*10;
+ w.b=w.b.filter(b=>{if(b[6]){let t=null,best=1e9;for(const e of w.e){const d=Math.hypot(e[0]-b[0],e[1]-b[1]);if(e[3]>0&&d<best){best=d;t=e}}
+   if(t){const a=Math.atan2(t[1]-b[1],t[0]-b[0]);b[2]=Math.cos(a)*450;b[3]=Math.sin(a)*450}}
+  const ox=b[0],oy=b[1],vx=b[2]*dt,vy=b[3]*dt;b[0]+=vx;b[1]+=vy;b[5]-=dt*10;
   const e=w.e.find(e=>{const t=Math.max(0,Math.min(1,((e[0]-ox)*vx+(e[1]-oy)*vy)/(vx*vx+vy*vy||1)));return e[3]>0&&Math.hypot(ox+vx*t-e[0],oy+vy*t-e[1])<SIZE[e[2]]*1.3+4});
   if(e){e[3]-=b[4];return false}return b[5]>0});
  w.e=w.e.filter(e=>{if(e[3]>0)return true;w.k++;const v=e[2]===3?15:e[2]===2?3:1;w.c+=[10,5,20,50][e[2]];if(w.g.length<50)w.g.push([e[0],e[1],v]);else (w.g.find(x=>!x[3])||w.g[0])[2]+=v;return false});
@@ -136,8 +148,9 @@ function step(dt){
 }
 function offer(){
  const box=$('up');box.hidden=false;beep(440,.4,'triangle',S.sfx,880);box.textContent='✨ قدرت جدید انتخاب کن ✨';
- const free=[0,1,2,3,4,5].filter(i=>me.u[i]<(i===2?4:8)).sort(()=>R()-.5);
- free.slice(0,3).forEach(i=>{const b=document.createElement('button');b.textContent=UP[i];b.onclick=()=>{me.u[i]++;picks++;box.hidden=true};box.append(b)});
+ const free=[0,1,2,3,4,5,6,7,8].filter(i=>me.u[i]<(i===2?4:i>5?5:8)).sort(()=>R()-.5),pick=free.slice(0,3),gun=free.find(i=>i>5);
+ if(gun&&!pick.some(i=>i>5))pick[pick.length-1]=gun;
+ pick.forEach(i=>{const b=document.createElement('button');b.textContent=UP[i];b.onclick=()=>{me.u[i]++;picks++;box.hidden=true};box.append(b)});
  if(!box.children.length){picks++;box.hidden=true}
 }
 const SIZE=[14,10,24,46],COL=['#ff5d8f','#ffe45c','#b47bff','#ff7a3d'];
@@ -169,7 +182,7 @@ let wallet=0,pc=0;
 try{wallet=Number(localStorage.getItem('lo-coins'))||0}catch(e){}
 $('wallet').textContent=wallet;
 function sounds(){
- const c=Number(world.c)||0;if(c>pc){wallet+=c-pc;$('wallet').textContent=wallet;try{localStorage.setItem('lo-coins',wallet)}catch(e){}beep(1200,.1,'square',S.sfx*.5,1800)}pc=c;const hp=mine()[0],n=performance.now();
+ const c=Number(world.c)||0;if(c>pc){wallet+=c-pc;$('wallet').textContent=wallet;storeCoins();beep(1200,.1,'square',S.sfx*.5,1800)}pc=c;const hp=mine()[0],n=performance.now();
  if(world.k>pk)beep(180,.12,'square',S.sfx*.7,50);else if(world.b.length>pb)beep(700,.05,'triangle',S.sfx*.4,300);
  if(hp<ph&&n-hitAt>400){hitAt=n;beep(90,.18,'sawtooth',S.sfx,60);if(S.vib&&navigator.vibrate)navigator.vibrate(60)}
  pk=world.k;pb=world.b.length;ph=hp}
@@ -185,11 +198,14 @@ function draw(){
  if(on&&world){
   for(const x of world.g){if(x[3]){shape(x[0],x[1],10,16,'#ffd60a',0);shape(x[0],x[1],5,16,'#c78a00',0)}else shape(x[0],x[1],7,4,'#5cf2d6',0)}
   const age=host?0:Math.min(.15,(performance.now()-stamp)/1000);
-  for(const b of world.b)shape(b[0]+b[2]*age,b[1]+b[3]*age,4,8,'#fff',0);
+  for(const b of world.b)shape(b[0]+b[2]*age,b[1]+b[3]*age,b[6]?11:4,b[6]?3:8,b[6]?'#ff7a3d':'#fff',b[6]?Math.atan2(b[3],b[2]):0);
   for(const e of world.e){const [x,y]=host?e:sm(e[4],e[0],e[1]);ship(x,y,(SIZE[e[2]]||14)*1.3,COL[e[2]]||'#fff',Math.atan2(me.y-y,me.x-x))}
   const others=peers.filter(p=>!p.sameTab).map(p=>({x:sm(p.peer,+p.presence.x||0,+p.presence.y||0)[0],y:soft[p.peer][1],n:String(p.presence.n||'').slice(0,12),u:Array.isArray(p.presence.u)?p.presence.u:[],hp:world.p[p.presence.h?'h':p.peer]}));
   for(const p of [...others,{x:me.x,y:me.y,n:nm(),hp:mine(),u:me.u,me:1}]){
    const dead=p.hp&&p.hp[0]<=0;g.globalAlpha=dead?.3:1;
+   const bl=Math.min(+p.u[6]||0,5),f=Math.min(+p.u[8]||0,5);
+   if(f){g.strokeStyle='#00e5ff';g.lineWidth=2+R()*3;g.beginPath();g.arc(p.x,p.y,80+f*14,0,6.283);g.stroke()}
+   for(let i=0;i<bl;i++){const an=((+world.a||0)+age)*3+i*6.283/bl;shape(p.x+Math.cos(an)*75,p.y+Math.sin(an)*75,15,3,'#e8ecff',an*4)}
    g.save();g.translate(p.x,p.y);g.rotate(p.me&&me.a!==undefined?me.a+1.5708:0);man(0,0,p.me?'#000':'#ffb23e');g.restore();
    g.fillStyle='#fff';g.font='13px Vazirmatn,Tahoma';g.textAlign='center';if(S.names)g.fillText(p.n,p.x,p.y-34);
    if(p.hp){g.fillStyle='#ff5d8f';g.fillRect(p.x-20,p.y-28,40*p.hp[0]/p.hp[1],5);g.fillStyle='#fff';g.font='800 12px Vazirmatn,Tahoma';g.textAlign='left';g.fillText(Number(p.hp[0])||0,p.x+24,p.y-21)}g.globalAlpha=1}
@@ -219,4 +235,28 @@ onkeydown=e=>keys[e.code]=true;onkeyup=e=>keys[e.code]=false;
 cv.onpointerdown=e=>{stick={x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY};cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(stick){stick.cx=e.clientX;stick.cy=e.clientY}};
 cv.onpointerup=cv.onpointercancel=()=>stick=null;
+let user=null,canSave=false;
+function storeCoins(){
+ if(user){if(canSave)firebase.database().ref('users/'+user.uid+'/coins').set(wallet).catch(()=>{})}
+ else try{localStorage.setItem('lo-coins',wallet)}catch(e){}}
+function watchUser(){firebase.auth().onAuthStateChanged(async u=>{
+ user=u;canSave=false;const inp=$('name');
+ if(u){const n=u.email.split('@')[0];inp.value=n;inp.readOnly=true;$('hello').textContent='👤 '+n;$('acc').textContent='خروج از اکانت';
+  try{const snap=await firebase.database().ref('users/'+u.uid+'/coins').get();canSave=true;
+   if(snap.exists())wallet=Number(snap.val())||0;else{storeCoins();try{localStorage.removeItem('lo-coins')}catch(e){}}
+  }catch(e){$('hello').textContent+=' (کوین‌ها خونده نشد؛ Rules رو چک کن)'}
+ }else{inp.value='';inp.readOnly=false;$('hello').textContent='مهمان';$('acc').textContent='ورود / ساخت اکانت';
+  wallet=0;try{wallet=Number(localStorage.getItem('lo-coins'))||0}catch(e){}}
+ $('wallet').textContent=wallet;
+ if(!on&&!room)show(u?'menu':'auth')})}
+function account(){if(user)firebase.auth().signOut();else show('auth')}
+async function sign(isNew){
+ const n=$('user').value.trim().toLowerCase(),p=$('pass').value,m=$('amsg');
+ if(!/^[a-z0-9_]{3,16}$/.test(n)){m.textContent='اسم کاربری ۳ تا ۱۶ حرف انگلیسی یا عدد باشه.';return}
+ if(p.length<6){m.textContent='رمز حداقل ۶ حرف باشه.';return}
+ m.textContent='صبر کن…';await ready;
+ try{const a=firebase.auth();await(isNew?a.createUserWithEmailAndPassword(n+'@lastorbit.game',p):a.signInWithEmailAndPassword(n+'@lastorbit.game',p));$('pass').value='';m.textContent=''}
+ catch(e){const c=(e&&e.code)||'';m.textContent=c.includes('email-already')?'این اسم قبلاً گرفته شده.':c.includes('network')||!c?'به سرور وصل نشد. VPN رو چک کن.':c.includes('not-allowed')?'ورود با رمز تو Firebase روشن نیست.':'اسم یا رمز اشتباهه.'}}
+$('login').onclick=()=>sign(false);$('reg').onclick=()=>sign(true);
+show('auth');
 </script></body></html>
