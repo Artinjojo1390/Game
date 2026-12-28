@@ -58,7 +58,7 @@ input{background:var(--bg);color:var(--ink)}
 <div class="box" id="up" hidden style="top:auto;bottom:12px"></div>
 <div class="box" id="over" hidden><h1>پایان</h1><p id="score"></p><button onclick="toMenu()">بازگشت به منو</button></div>
 <script>
-const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d'),W=2600,R=Math.random;
+let $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d'),W=2600,R=Math.random;
 const UP=['💥 قدرت تیر','⚡ سرعت شلیک','🔱 تیر اضافه','👟 سرعت حرکت','❤️ ترمیم و جان بیشتر','🧲 آهنربای کریستال','🗡️ تیغه چرخان','🚀 موشک ردیاب','⚡ میدان برق'];
 let net=null,room=null,host=false,on=false,peers=[],world=null,sim=null,level=1,picks=0;
 const me={x:W/2,y:W/2,u:[0,0,0,0,0,0,0,0,0]},keys={};let stick=null;
@@ -105,7 +105,9 @@ function toMenu(){
  for(const k in soft)delete soft[k];for(const k in keys)delete keys[k];
  pk=pb=pc=0;ph=150;
  $('up').hidden=true;$('msg').textContent='';$('copy').textContent='کپی کد';show('menu')}
-function begin(){on=true;show('');if(host){sim={t:0,id:0,spawn:0,wave:0,left:0,rest:1,xp:0,need:8,pl:{}};world={e:[],b:[],g:[],p:{},t:0,l:1,k:0,xp:0,c:0,v:0,r:0}}}
+let lost=0;
+function penalty(){const n=Number(mine()[3])||0;if(n>lost){for(;lost<n;lost++)wallet=Math.floor(wallet*.75);storeCoins();$('wallet').textContent=wallet}}
+function begin(){lost=0;on=true;show('');if(host){sim={t:0,id:0,spawn:0,wave:0,left:0,rest:1,xp:0,need:8,pl:{}};world={e:[],b:[],g:[],p:{},t:0,l:1,k:0,xp:0,c:0,v:0,r:0}}}
 function end(text){show('over');$('up').hidden=true;$('score').textContent=text||`زمان: ${world.t} ثانیه، کشته‌ها: ${world.k}، سطح: ${world.l}`}
 function step(dt){
  const s=sim,w=world;s.t+=dt;w.t=s.t|0;
@@ -116,7 +118,9 @@ function step(dt){
   const u=i=>Math.min(+p.u[i]||0,8),q=s.pl[p.id]||(s.pl[p.id]={hp:H(p.s),cd:0,dead:0,hu:0});
   if(god&&p.id==='me')q.hp=H(p.s)+25*u(4);
   if(u(4)>q.hu){q.hu=u(4);if(q.hp>0)q.hp=Math.min(H(p.s)+25*q.hu,q.hp+50)}
-  if(q.hp<=0){q.dead-=dt;if(q.dead<=0)q.hp=H(p.s)*.6}
+  q.safe=(q.safe||0)-dt;
+  if(q.hp<=0){q.dead-=dt;const near=list.some(o=>o!==p&&s.pl[o.id]&&s.pl[o.id].hp>0&&Math.hypot(o.x-p.x,o.y-p.y)<70);q.rv=near?(q.rv||0)+dt:0;
+   if(q.rv>=3||q.dead<=0){q.hp=H(p.s)*.6;q.rv=0;q.safe=2}}
   if(q.hp>0){alive.push({p,q,u});q.cd-=dt;
    let t=null,best=520;for(const e of w.e){const d=Math.hypot(e[0]-p.x,e[1]-p.y);if(d<best){best=d;t=e}}
    if(t&&q.cd<=0){q.cd=.55/(1+u(1)*.22);const a=Math.atan2(t[1]-p.y,t[0]-p.x),n=1+u(2);
@@ -125,7 +129,7 @@ function step(dt){
    for(let i=0;i<n;i++){const an=s.t*3+i*6.283/n,bx=p.x+Math.cos(an)*75,by=p.y+Math.sin(an)*75;for(const e of w.e)if(Math.hypot(e[0]-bx,e[1]-by)<SIZE[e[2]]+14)e[3]-=90*D(p.s)*dt}
    if(f)for(const e of w.e)if(Math.hypot(e[0]-p.x,e[1]-p.y)<80+f*14)e[3]-=12*f*D(p.s)*dt;
    q.mc=(q.mc||0)-dt;if(m&&w.e.length&&q.mc<=0&&w.b.length<60){q.mc=2.2-m*.25;w.b.push([p.x,p.y,0,-450,(40+m*20)*D(p.s),14,1])}}
-  w.p[p.id==='me'?'h':p.id]=[Math.max(0,q.hp|0),H(p.s)+25*u(4)];
+  w.p[p.id==='me'?'h':p.id]=[Math.max(0,q.hp|0),H(p.s)+25*u(4),Math.min(1,(q.rv||0)/3),q.n||0];
  }
  if(!alive.length){w.over=1;on=false;send();end();return}
  const add=(type,hp)=>{const an=R()*7,c=alive[R()*alive.length|0].p;w.e.push([c.x+Math.cos(an)*650,c.y+Math.sin(an)*650,type,hp|0,++s.id,hp|0])};
@@ -139,8 +143,8 @@ function step(dt){
   if(!s.left&&s.wave>1)add(3,350*k*Math.sqrt(alive.length))}
  for(const e of w.e){let c=null,best=1e9;for(const a of alive){const d=Math.hypot(a.p.x-e[0],a.p.y-e[1]);if(d<best){best=d;c=a}}
   const sp=[75,135,48,55,50][e[2]];e[0]+=(c.p.x-e[0])/(best||1)*sp*dt;e[1]+=(c.p.y-e[1])/(best||1)*sp*dt;
-  if(best<SIZE[e[2]]+14)c.q.hp-=(e[2]===4?45+(w.v/5)*15:[14,10,22,35][e[2]]*(1+w.v*.05))*dt;}
- for(const a of alive)if(a.q.hp<=0)a.q.dead=10;
+  if(best<SIZE[e[2]]+14&&!(c.q.safe>0))c.q.hp-=(e[2]===4?45+(w.v/5)*15:[14,10,22,35][e[2]]*(1+w.v*.05))*dt;}
+ for(const a of alive)if(a.q.hp<=0){a.q.dead=30;a.q.n=(a.q.n||0)+1}
  for(let i=0;i<w.e.length;i++)for(let j=i+1;j<w.e.length;j++){const a=w.e[i],c=w.e[j],x=c[0]-a[0],y=c[1]-a[1],d=Math.hypot(x,y),min=(SIZE[a[2]]+SIZE[c[2]])*.9;
   if(d<min){const px=d?x/d:1,py=d?y/d:0,k=(min-d)*.25;a[0]-=px*k;a[1]-=py*k;c[0]+=px*k;c[1]+=py*k}}
  w.b=w.b.filter(b=>{if(b[6]){let t=null,best=1e9;for(const e of w.e){const d=Math.hypot(e[0]-b[0],e[1]-b[1]);if(e[3]>0&&d<best){best=d;t=e}}
@@ -214,7 +218,7 @@ function draw(){
   for(const x of world.g){if(x[3]){shape(x[0],x[1],10,16,'#ffd60a',0);shape(x[0],x[1],5,16,'#c78a00',0)}else shape(x[0],x[1],7,4,'#5cf2d6',0)}
   const age=host?0:Math.min(.15,(performance.now()-stamp)/1000);
   for(const b of world.b)shape(b[0]+b[2]*age,b[1]+b[3]*age,b[6]?11:4,b[6]?3:8,b[6]?'#ff7a3d':'#fff',b[6]?Math.atan2(b[3],b[2]):0);
-  for(const e of world.e){const [x,y]=host?e:sm(e[4],e[0],e[1]);ship(x,y,(SIZE[e[2]]||14)*1.3,COL[e[2]]||'#fff',head(e[4],x,y))}
+  for(const e of world.e){const [x,y]=host?e:sm(e[4],e[0],e[1]);alien(x,y,(SIZE[e[2]]||14)*1.2,e[2],head(e[4],x,y))}
   const others=peers.filter(p=>!p.sameTab).map(p=>({x:sm(p.peer,+p.presence.x||0,+p.presence.y||0)[0],y:soft[p.peer][1],n:String(p.presence.n||'').slice(0,12),u:Array.isArray(p.presence.u)?p.presence.u:[],s:p.presence.s,k:p.peer,hp:world.p[p.presence.h?'h':p.peer]}));
   for(const p of [...others,{x:me.x,y:me.y,n:nm(),hp:mine(),u:me.u,s:sel,me:1}]){
    const dead=p.hp&&p.hp[0]<=0;g.globalAlpha=dead?.3:1;
@@ -223,7 +227,7 @@ function draw(){
    for(let i=0;i<bl;i++){const an=((+world.a||0)+age)*3+i*6.283/bl;shape(p.x+Math.cos(an)*75,p.y+Math.sin(an)*75,15,3,'#e8ecff',an*4)}
    g.save();g.translate(p.x,p.y);g.rotate(p.me?(me.a===undefined?-1.5708:me.a):head('p'+p.k,p.x,p.y));hull(tier(p.s),p.me);g.restore();
    g.fillStyle='#fff';g.font='13px Vazirmatn,Tahoma';g.textAlign='center';if(S.names)g.fillText(p.n,p.x,p.y-34);
-   if(p.hp){g.fillStyle='#ff5d8f';g.fillRect(p.x-20,p.y-28,40*p.hp[0]/p.hp[1],5);g.fillStyle='#fff';g.font='800 12px Vazirmatn,Tahoma';g.textAlign='left';g.fillText(Number(p.hp[0])||0,p.x+24,p.y-21)}g.globalAlpha=1}
+   if(p.hp){g.fillStyle='#ff5d8f';g.fillRect(p.x-20,p.y-28,40*p.hp[0]/p.hp[1],5);g.fillStyle='#fff';g.font='800 12px Vazirmatn,Tahoma';g.textAlign='left';g.fillText(Number(p.hp[0])||0,p.x+24,p.y-21)}g.globalAlpha=1;if(dead&&p.hp[2]>0){g.strokeStyle='#5cff8a';g.lineWidth=6;g.beginPath();g.arc(p.x,p.y,42,-1.57,-1.57+6.283*p.hp[2]);g.stroke()}}
  }
  g.restore();
  if(on&&world){const bar=g.createLinearGradient(0,0,w,0);bar.addColorStop(0,'#f72585');bar.addColorStop(.5,'#9d4edd');bar.addColorStop(1,'#ffd60a');g.fillStyle=bar;g.fillRect(0,0,w*world.xp,9);g.fillStyle='#fff';g.font='800 16px Vazirmatn,Tahoma';g.textAlign='center';
@@ -232,7 +236,7 @@ function draw(){
   const B=world.e.find(e=>e[2]===4);
   if(B){g.fillStyle='#400';g.fillRect(20,95,w-40,14);g.fillStyle='#ff1744';g.fillRect(20,95,(w-40)*Math.max(0,B[3]/B[5]),14);g.fillStyle='#fff';g.fillText('👹 باس بزرگ',w/2,128)}
   if(world.r){g.font='800 30px Vazirmatn,Tahoma';g.fillText((world.v+1)%5?`موج ${world.v+1}`:'⚠️ باس بزرگ در راهه',w/2,h*.3);g.font='800 16px Vazirmatn,Tahoma'}
-  if(mine()[0]<=0)g.fillText('از کار افتادی، تا چند ثانیه دیگه برمی‌گردی',w/2,80)}
+  if(mine()[0]<=0)g.fillText('از کار افتادی! دوستت کنارت وایسه، یا ۳۰ ثانیه صبر کن',w/2,80)}
 }
 let last=performance.now(),acc=0;
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
@@ -244,6 +248,7 @@ function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last
   if(host)step(dt);else if(world.over){on=false;end()}
   if(on&&world.l>level+picks&&$('up').hidden)offer();
  }
+ if(world&&(on||world.over))penalty();
  if(on&&world)sounds();
  acc+=dt;if(acc>.1){acc=0;send()}
 }
@@ -290,6 +295,14 @@ let sel=0,own=[0];
 const tier=v=>Math.max(0,Math.min(20,v|0)),D=v=>1+tier(v)*.2,V=v=>1+tier(v)*.025,H=v=>150+tier(v)*40;
 const price=i=>i?Math.round(50000*Math.pow(100,(i-1)/19)/1000)*1000:0;
 const NAMES=['تازه‌کار','گنجشک','تیرک','شهاب','زنبور','شاهین','عقاب','کبرا','صاعقه','گرگ','ببر','شبح','توفان','اژدها','ققنوس','نپتون','تایتان','سیاهچاله','ابرنواختر','کهکشان','امپراتور هستی'];
+function alien(x,y,r,t,a){g.save();g.translate(x,y);g.rotate(a);g.fillStyle=g.strokeStyle=COL[t]||'#fff';g.lineWidth=Math.max(2,r*.14);
+ const dot=(px,py,q,c)=>{g.fillStyle=c;g.beginPath();g.arc(px*r,py*r,q*r,0,6.283);g.fill()},line=(a1,b1,c1,d1)=>{g.beginPath();g.moveTo(a1*r,b1*r);g.lineTo(c1*r,d1*r);g.stroke()},col=g.fillStyle;
+ if(t===0){g.beginPath();g.ellipse(0,0,r*.8,r*1.15,0,0,6.283);g.fill();dot(0,0,.55,'#bff4ff');dot(.15,0,.25,'#102')}
+ else if(t===1){for(const k of[-1,1]){line(0,0,.5,k*1.1);line(-.3,0,-.7,k*1.1);line(.6,0,1.3,k*.5)}dot(-.3,0,.65,col);dot(.45,0,.45,col);dot(.65,-.2,.13,'#200');dot(.65,.2,.13,'#200')}
+ else{const n=t===2?6:t===3?10:16,spin=performance.now()/(t===4?900:400);
+  for(let i=0;i<n;i++){const q=i*6.283/n+(t===2?Math.sin(spin+i)*.25:spin);line(0,0,Math.cos(q)*1.35,Math.sin(q)*1.35)}
+  dot(0,0,.9,col);dot(.2,0,.45,'#fff');dot(.35,0,.22,t===4?'#d00':'#111');if(t===4){dot(-.3,-.5,.16,'#ffd60a');dot(-.3,.5,.16,'#ffd60a')}}
+ g.restore()}
 function hull(i,mine){const r=18+i*.5,c=i?`hsl(${i*47%360} 90% 62%)`:mine?'#000':'#ffb23e';
  g.fillStyle=mine?'#fff4':'#ffb23e33';g.beginPath();g.arc(0,0,r*1.3,0,6.283);g.fill();
  if(i>13){g.fillStyle='#ffd60a';for(const k of[-1,1]){g.beginPath();g.moveTo(r*.4,k*r*.5);g.lineTo(-r,k*r*1.4);g.lineTo(-r*.5,k*r*.4);g.fill()}}
@@ -305,6 +318,7 @@ function openShop(){show('shop');$('money').textContent='🪙 '+wallet.toLocaleS
   const bar=(t,v,max)=>`<div style="display:flex;gap:6px;align-items:center;direction:ltr;font-size:.8rem"><span style="width:58px;text-align:left">${t}</span><progress style="flex:1" max="${max}" value="${v}"></progress><span style="width:34px">${Math.round(v)}</span></div>`;
   d.innerHTML=`<b style="color:hsl(${i*47%360} 90% 65%)">🚀 ${n}</b>`+bar('Damage',D(i)*100,500)+bar('Speed',V(i)*100,150)+bar('Health',H(i),950);
   const b=document.createElement('button'),has=own.includes(i);b.textContent=sel===i?'✅ انتخاب شده':has?'انتخاب':'خرید 🪙 '+price(i).toLocaleString('en');
+  const c=document.createElement('canvas');c.width=100;c.height=90;const o=g;g=c.getContext('2d');g.translate(50,45);g.rotate(-1.5708);hull(i,true);g=o;d.prepend(c);
   b.onclick=()=>{if(user&&!canSave){b.textContent='به سرور وصل نیستی';return}
    if(!has){if(wallet<price(i)){b.textContent='کوین کافی نداری';return}if(!b.dataset.ok){b.dataset.ok=1;b.textContent='مطمئنی؟ دوباره بزن';return}wallet-=price(i);own.push(i);storeCoins();$('wallet').textContent=wallet}
    sel=i;saveShips();openShop()};
