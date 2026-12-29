@@ -29,7 +29,7 @@ input{background:var(--bg);color:var(--ink)}
 <canvas id="c"></canvas>
 <button id="abtn" hidden onclick="$('adm').hidden=false" style="position:fixed;left:8px;top:40px;width:auto;z-index:25">👑</button>
 <div class="box" id="adm" hidden style="z-index:30"><h2>👑 پنل ادمین</h2>
-<button id="agod">🛡️ نامیرایی: خاموش</button><button id="amax">💪 همه‌ی قدرت‌ها و اسلحه‌ها</button><button id="acoin">🪙 ۱۰۰۰۰ کوین</button>
+<button id="agod">🛡️ نامیرایی: خاموش</button><button id="amax">💪 همه‌ی قدرت‌ها و اسلحه‌ها</button><button id="acoin">🪙 ۱٬۰۰۰٬۰۰۰ کوین</button>
 <button id="akill">💣 نابودی همه‌ی دشمنا</button><button id="aboss">👾 احضار باس</button><button id="alvl">⬆️ یک سطح بالا</button>
 <p>نامیرایی، نابودی، باس و سطح فقط وقتی کار می‌کنه که خودت میزبان باشی.</p><button class="alt" onclick="$('adm').hidden=true">بستن</button></div>
 <div class="box" id="shop" hidden style="z-index:15;touch-action:pan-y"><h2>🛒 شاپ سفینه</h2><h3 id="money" style="color:#ffd60a"></h3><button onclick="show('menu')">برگشت</button><div id="ships"></div></div>
@@ -282,7 +282,7 @@ function storeCoins(){
  else try{localStorage.setItem('lo-coins',wallet)}catch(e){}}
 function watchUser(){firebase.auth().onAuthStateChanged(async u=>{
  user=u;canSave=false;const inp=$('name');
- if(u){const n=u.email.split('@')[0];inp.value=n;inp.readOnly=true;setAdmin(n===ADMIN);$('hello').textContent='👤 '+n;$('acc').textContent='خروج از اکانت';
+ if(u){const n=u.email.split('@')[0];inp.value=n;inp.readOnly=true;setAdmin(ADMINS.includes(n));$('hello').textContent='👤 '+n;$('acc').textContent='خروج از اکانت';
   try{const snap=await firebase.database().ref('users/'+u.uid+'/coins').get();canSave=true;
    if(snap.exists())wallet=Number(snap.val())||0;else{storeCoins();try{localStorage.removeItem('lo-coins')}catch(e){}}
   }catch(e){$('hello').textContent+=' (کوین‌ها خونده نشد؛ Rules رو چک کن)'}
@@ -300,12 +300,12 @@ async function sign(isNew){
  try{const a=firebase.auth();await(isNew?a.createUserWithEmailAndPassword(n+'@lastorbit.game',p):a.signInWithEmailAndPassword(n+'@lastorbit.game',p));$('pass').value='';m.textContent=''}
  catch(e){const c=(e&&e.code)||'';m.textContent=c.includes('email-already')?'این اسم قبلاً گرفته شده.':c.includes('network')||!c?'به سرور وصل نشد. VPN رو چک کن.':c.includes('not-allowed')?'ورود با رمز تو Firebase روشن نیست.':'اسم یا رمز اشتباهه.'}}
 $('login').onclick=()=>sign(false);$('reg').onclick=()=>sign(true);
-const ADMIN='ada_jojo';let admin=false,god=false;
+const ADMINS=['ada_jojo','artin'];let admin=false,god=false;
 function setAdmin(v){admin=v;if(!v)god=false;$('abtn').hidden=!v;$('agod').textContent='🛡️ نامیرایی: '+(god?'روشن':'خاموش')}
 const act=(id,f)=>$(id).onclick=()=>{if(admin){f();$('adm').hidden=true}};
 act('agod',()=>{god=!god;setAdmin(true)});
 act('amax',()=>{me.u=[8,8,4,8,8,8,5,5,5];$('up').hidden=true});
-act('acoin',()=>{wallet+=10000;$('wallet').textContent=wallet;storeCoins()});
+act('acoin',()=>{wallet+=1000000;$('wallet').textContent=wallet;storeCoins()});
 act('akill',()=>{if(host&&on)world.e.forEach(e=>e[3]=0)});
 act('aboss',()=>{if(host&&on)sim.force=1});
 act('alvl',()=>{if(host&&on)sim.xp=sim.need});
