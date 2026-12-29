@@ -31,7 +31,9 @@ input{background:var(--bg);color:var(--ink)}
 <div class="box" id="adm" hidden style="z-index:30"><h2>👑 پنل ادمین</h2>
 <button id="agod">🛡️ نامیرایی: خاموش</button><button id="amax">💪 همه‌ی قدرت‌ها و اسلحه‌ها</button><button id="acoin">🪙 ۱٬۰۰۰٬۰۰۰ کوین</button>
 <button id="akill">💣 نابودی همه‌ی دشمنا</button><button id="aboss">👾 احضار باس</button><button id="alvl">⬆️ یک سطح بالا</button>
+<button id="ausr" hidden onclick="openUsers()">👥 مدیریت کاربرا</button>
 <p>نامیرایی، نابودی، باس و سطح فقط وقتی کار می‌کنه که خودت میزبان باشی.</p><button class="alt" onclick="$('adm').hidden=true">بستن</button></div>
+<div class="box" id="usr" hidden style="z-index:35;touch-action:pan-y"><h2>👥 کاربرا</h2><input id="amt" type="number" inputmode="numeric" value="1000000" dir="ltr"><button onclick="$('usr').hidden=true">بستن</button><div id="ulist"></div></div>
 <div class="box" id="shop" hidden style="z-index:15;touch-action:pan-y"><h2>🛒 شاپ سفینه</h2><h3 id="money" style="color:#ffd60a"></h3><button onclick="show('menu')">برگشت</button><div id="ships"></div></div>
 <div class="box" id="auth" hidden><h2>ورود به بازی</h2>
 <input id="user" maxlength="16" dir="ltr" autocomplete="username" placeholder="username">
@@ -77,7 +79,7 @@ const ready=(async()=>{if(!DB_URL.startsWith('https://'))return;
  watchUser();
 })().catch(()=>{$('amsg').textContent='به سرور وصل نشد. VPN رو چک کن.'});
 const nm=()=>$('name').value.trim()||'خلبان';
-const show=id=>['adm','shop','auth','menu','multi','lobby','over','set'].forEach(i=>$(i).hidden=i!==id);
+const show=id=>['adm','usr','shop','auth','menu','multi','lobby','over','set'].forEach(i=>$(i).hidden=i!==id);
 const rd=l=>l.map(v=>v.map(Math.round)),pack=w=>({...w,e:rd(w.e),b:rd(w.b),g:rd(w.g),h:rd(w.h||[])});
 function send(){if(!room)return;const p={n:nm(),x:me.x|0,y:me.y|0,u:me.u,s:sel,h:host?1:0,w:host&&world&&(on||world.over)?pack(world):null};room.presence(p).catch(()=>{
  if(p.w)room.presence({...p,w:{...p.w,e:p.w.e.slice(0,50),b:p.w.b.slice(0,30),g:p.w.g.slice(0,30)}}).catch(()=>{})})}
@@ -290,6 +292,7 @@ function watchUser(){firebase.auth().onAuthStateChanged(async u=>{
   wallet=0;try{wallet=Number(localStorage.getItem('lo-coins'))||0}catch(e){}}
  $('wallet').textContent=wallet;
  await loadShips();
+ watchMine();
  if(!on&&!room)show(u?'menu':'auth')})}
 function account(){if(user)firebase.auth().signOut();else show('auth')}
 async function sign(isNew){
@@ -301,7 +304,7 @@ async function sign(isNew){
  catch(e){const c=(e&&e.code)||'';m.textContent=c.includes('email-already')?'این اسم قبلاً گرفته شده.':c.includes('network')||!c?'به سرور وصل نشد. VPN رو چک کن.':c.includes('not-allowed')?'ورود با رمز تو Firebase روشن نیست.':'اسم یا رمز اشتباهه.'}}
 $('login').onclick=()=>sign(false);$('reg').onclick=()=>sign(true);
 const ADMINS=['ada_jojo','mimio'];let admin=false,god=false;
-function setAdmin(v){admin=v;if(!v)god=false;$('abtn').hidden=!v;$('agod').textContent='🛡️ نامیرایی: '+(god?'روشن':'خاموش')}
+function setAdmin(v){admin=v;$('ausr').hidden=!(v&&user&&user.email===OWNER);if(!v)god=false;$('abtn').hidden=!v;$('agod').textContent='🛡️ نامیرایی: '+(god?'روشن':'خاموش')}
 const act=(id,f)=>$(id).onclick=()=>{if(admin){f();$('adm').hidden=true}};
 act('agod',()=>{god=!god;setAdmin(true)});
 act('amax',()=>{me.u=[8,8,4,8,8,8,5,5,5];$('up').hidden=true});
@@ -341,6 +344,27 @@ function openShop(){show('shop');$('money').textContent='🪙 '+wallet.toLocaleS
    if(!has){if(wallet<price(i)){b.textContent='کوین کافی نداری';return}if(!b.dataset.ok){b.dataset.ok=1;b.textContent='مطمئنی؟ دوباره بزن';return}wallet-=price(i);own.push(i);storeCoins();$('wallet').textContent=wallet}
    sel=i;saveShips();openShop()};
   d.append(b);return d}))}
+const OWNER='ada_jojo@lastorbit.game';
+let myRef=null;
+function watchMine(){if(myRef)myRef.off();myRef=null;if(!user||!canSave)return;
+ myRef=firebase.database().ref('users/'+user.uid);
+ myRef.child('name').set(user.email.split('@')[0]).catch(()=>{});
+ myRef.on('value',snap=>{const d=snap.val()||{};if(d.coins!==undefined){wallet=Number(d.coins)||0;$('wallet').textContent=wallet}
+  const sh=d.ships;if(sh&&Array.isArray(sh.own)){own=sh.own;sel=tier(sh.sel)}})}
+async function openUsers(){if(!user||user.email!==OWNER)return;
+ $('adm').hidden=true;$('usr').hidden=false;const L=$('ulist');L.textContent='صبر کن…';
+ const root=firebase.database().ref('users');let all;
+ try{all=(await root.get()).val()||{}}catch(e){L.textContent='دسترسی نیست. Rules جدید رو Publish کن.';return}
+ L.replaceChildren(...Object.entries(all).map(([id,v])=>{const box=document.createElement('div');box.style.cssText='border:1px solid #fff3;border-radius:12px;padding:8px;margin-top:10px';
+  const t=document.createElement('b'),sh=v.ships&&Array.isArray(v.ships.own)?v.ships.own.length:1;
+  t.textContent=`${String(v.name||id.slice(0,6))} | 🪙 ${(Number(v.coins)||0).toLocaleString('en')} | 🚀 ${sh}`;box.append(t);
+  const btn=(label,f)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(label.startsWith('🗑')&&!b.dataset.ok){b.dataset.ok=1;b.textContent='مطمئنی؟ دوباره بزن';return}f(root.child(id)).then(openUsers,()=>b.textContent='نشد')};box.append(b)};
+  const amt=()=>Math.max(0,Math.floor(Number($('amt').value)||0));
+  btn('➕ دادن کوین',x=>x.child('coins').transaction(c=>(Number(c)||0)+amt()));
+  btn('➖ گرفتن کوین',x=>x.child('coins').transaction(c=>Math.max(0,(Number(c)||0)-amt())));
+  btn('🚀 همه‌ی سفینه‌ها',x=>x.child('ships').set({own:NAMES.map((n,i)=>i),sel:20}));
+  btn('🗑️ گرفتن سفینه‌ها',x=>x.child('ships').set({own:[0],sel:0}));
+  return box}))}
 loadShips();
 show('auth');
 </script></body></html>
