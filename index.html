@@ -300,7 +300,7 @@ async function sign(isNew){
  try{const a=firebase.auth();await(isNew?a.createUserWithEmailAndPassword(n+'@lastorbit.game',p):a.signInWithEmailAndPassword(n+'@lastorbit.game',p));$('pass').value='';m.textContent=''}
  catch(e){const c=(e&&e.code)||'';m.textContent=c.includes('email-already')?'این اسم قبلاً گرفته شده.':c.includes('network')||!c?'به سرور وصل نشد. VPN رو چک کن.':c.includes('not-allowed')?'ورود با رمز تو Firebase روشن نیست.':'اسم یا رمز اشتباهه.'}}
 $('login').onclick=()=>sign(false);$('reg').onclick=()=>sign(true);
-const ADMINS=['ada_jojo','artin'];let admin=false,god=false;
+const ADMINS=['ada_jojo','mimio'];let admin=false,god=false;
 function setAdmin(v){admin=v;if(!v)god=false;$('abtn').hidden=!v;$('agod').textContent='🛡️ نامیرایی: '+(god?'روشن':'خاموش')}
 const act=(id,f)=>$(id).onclick=()=>{if(admin){f();$('adm').hidden=true}};
 act('agod',()=>{god=!god;setAdmin(true)});
