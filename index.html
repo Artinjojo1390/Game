@@ -121,6 +121,7 @@ function penalty(){const n=room?Number(mine()[3])||0:0;let ch=n>lost;for(;lost<n
  if(ch){storeCoins();$('wallet').textContent=wallet}}
 function begin(){lost=paid=0;pc=0;on=true;show('');if(host){sim={t:0,id:0,spawn:0,wave:0,left:0,rest:1,xp:0,need:8,pl:{}};world={e:[],b:[],g:[],p:{},t:0,l:1,k:0,xp:0,c:0,v:0,r:0,h:[],s:null}}}
 function end(text){show('over');$('up').hidden=true;$('score').textContent=text||(world.win?'🏆 برنده شدید! ':'')+`زمان: ${world.t} ثانیه، کشته‌ها: ${world.k}، سطح: ${world.l}`}
+const clip=v=>Math.max(20,Math.min(W-20,v));
 function step(dt){
  const s=sim,w=world;s.t+=dt;w.t=s.t|0;
  const list=[{id:'me',...me,s:sel}];
@@ -144,7 +145,8 @@ function step(dt){
   w.p[p.id==='me'?'h':p.id]=[Math.max(0,q.hp|0),H(p.s)+25*u(4),Math.min(1,(q.rv||0)/3),q.n||0];
  }
  if(!alive.length){w.over=1;on=false;send();end();return}
- const add=(type,hp)=>{const an=R()*7,c=alive[R()*alive.length|0].p;w.e.push([c.x+Math.cos(an)*650,c.y+Math.sin(an)*650,type,hp|0,++s.id,hp|0])};
+ const add=(type,hp)=>{const c=alive[R()*alive.length|0].p;let x,y,i=0;do{const an=R()*7;x=c.x+Math.cos(an)*650;y=c.y+Math.sin(an)*650}while(++i<30&&(x<0||y<0||x>W||y>W));
+  w.e.push([clip(x),clip(y),type,hp|0,++s.id,hp|0])};
  const big=n=>{add(4,4500*Math.pow(n,1.6)*Math.sqrt(alive.length));w.e[w.e.length-1][6]=Math.min(5,n)};
  if(s.wave>=25&&!s.left&&!w.e.length){w.win=1;w.over=1;on=false;send();end();return}
  if(!s.left&&!w.e.length){s.rest-=dt;if(s.rest<=0){w.v=++s.wave;s.rest=2.5;if(s.wave%5===0)big(s.wave/5);else s.left=Math.round((6+s.wave*3)*Math.sqrt(alive.length))}}
@@ -161,11 +163,12 @@ function step(dt){
  for(const e of [...w.e]){if(e[2]!==4)continue;const k=e[6]||1,has=n=>k===n||k===5,T=e.T||(e.T={d:4,b:3,m:5,x:7});for(const i in T)T[i]-=dt;
   let c=alive[0],best=1e9;for(const a of alive){const d=Math.hypot(a.p.x-e[0],a.p.y-e[1]);if(d<best){best=d;c=a}}
   if(has(1)&&T.d<0){e[0]+=(c.p.x-e[0])/(best||1)*420*dt;e[1]+=(c.p.y-e[1])/(best||1)*420*dt;if(T.d<-.7)T.d=4}
-  if(has(2)&&T.b<0){T.b=3;for(let i=0;i<14;i++){const an=i*.4488+s.t;w.h.push([e[0],e[1],Math.cos(an)*230,Math.sin(an)*230,4])}}
+  if(has(2)&&T.b<0){T.b=1.2;const aim=Math.atan2(c.p.y-e[1],c.p.x-e[0]);for(let i=-1;i<2;i++){const an=aim+i*.14;w.h.push([e[0],e[1],Math.cos(an)*340,Math.sin(an)*340,4])}}
   if(has(3)&&T.m<0){T.m=6;for(let i=0;i<4&&w.e.length<60;i++){const hp=14*(1+s.wave*.15)|0;w.e.push([e[0]+Math.cos(i*1.57)*130,e[1]+Math.sin(i*1.57)*130,1,hp,++s.id,hp])}}
   if(k===5&&T.x<0){T.x=7;w.s=[e[0],e[1],0]}}
  if(w.s){const old=w.s[2],rad=old+320*dt;w.s=[w.s[0],w.s[1],rad];for(const a of alive){const d=Math.hypot(a.p.x-w.s[0],a.p.y-w.s[1]);if(d>=old&&d<rad)hurt(a,65)}if(rad>700)w.s=null}
  w.h=w.h.filter(h=>{h[0]+=h[2]*dt;h[1]+=h[3]*dt;h[4]-=dt;const a=alive.find(a=>Math.hypot(a.p.x-h[0],a.p.y-h[1])<20);if(a)hurt(a,26);return !a&&h[4]>0});
+ for(const e of w.e){e[0]=clip(e[0]);e[1]=clip(e[1])}
  for(const a of alive)if(a.q.hp<=0)a.q.dead=30;
  for(let i=0;i<w.e.length;i++)for(let j=i+1;j<w.e.length;j++){const a=w.e[i],c=w.e[j],x=c[0]-a[0],y=c[1]-a[1],d=Math.hypot(x,y),min=(SIZE[a[2]]+SIZE[c[2]])*.9;
   if(d<min){const px=d?x/d:1,py=d?y/d:0,k=(min-d)*.25;a[0]-=px*k;a[1]-=py*k;c[0]+=px*k;c[1]+=py*k}}
