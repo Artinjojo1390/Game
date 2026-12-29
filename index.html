@@ -7,7 +7,8 @@
 <style>
 :root{box-sizing:border-box;color-scheme:dark;--bg:#0c1030;--ink:#eef0ff;--me:#5cf2d6;--hot:#ffb23e;--panel:#000}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;overflow:hidden;touch-action:none}
-canvas{position:fixed;inset:0;width:100%;height:100%}
+#c{position:fixed;inset:0;width:100%;height:100%}
+#ships canvas{display:block;margin:auto;width:100px;height:90px}
 .box{position:fixed;inset:0;margin:auto;width:min(92vw,360px);height:max-content;max-height:92%;overflow:auto;background:var(--panel);border-radius:18px;padding:20px;text-align:center}
 h1{margin:0 0 8px;font-size:2.2rem;color:var(--hot)}
 button,input{font:inherit;width:100%;padding:12px;margin-top:10px;border-radius:12px;border:0;text-align:center}
@@ -120,7 +121,7 @@ function step(dt){
   if(u(4)>q.hu){q.hu=u(4);if(q.hp>0)q.hp=Math.min(H(p.s)+25*q.hu,q.hp+50)}
   q.safe=(q.safe||0)-dt;
   if(q.hp<=0){q.dead-=dt;const near=list.some(o=>o!==p&&s.pl[o.id]&&s.pl[o.id].hp>0&&Math.hypot(o.x-p.x,o.y-p.y)<70);q.rv=near?(q.rv||0)+dt:0;
-   if(q.rv>=3||q.dead<=0){q.hp=H(p.s)*.6;q.rv=0;q.safe=2}}
+   if(q.rv>=3){q.hp=H(p.s)*.6;q.rv=0;q.safe=2}}
   if(q.hp>0){alive.push({p,q,u});q.cd-=dt;
    let t=null,best=520;for(const e of w.e){const d=Math.hypot(e[0]-p.x,e[1]-p.y);if(d<best){best=d;t=e}}
    if(t&&q.cd<=0){q.cd=.55/(1+u(1)*.22);const a=Math.atan2(t[1]-p.y,t[0]-p.x),n=1+u(2);
@@ -236,7 +237,7 @@ function draw(){
   const B=world.e.find(e=>e[2]===4);
   if(B){g.fillStyle='#400';g.fillRect(20,95,w-40,14);g.fillStyle='#ff1744';g.fillRect(20,95,(w-40)*Math.max(0,B[3]/B[5]),14);g.fillStyle='#fff';g.fillText('👹 باس بزرگ',w/2,128)}
   if(world.r){g.font='800 30px Vazirmatn,Tahoma';g.fillText((world.v+1)%5?`موج ${world.v+1}`:'⚠️ باس بزرگ در راهه',w/2,h*.3);g.font='800 16px Vazirmatn,Tahoma'}
-  if(mine()[0]<=0)g.fillText('از کار افتادی! دوستت کنارت وایسه، یا ۳۰ ثانیه صبر کن',w/2,80)}
+  if(mine()[0]<=0)g.fillText('از کار افتادی! دوستت باید بیاد ریوایوت کنه',w/2,80)}
 }
 let last=performance.now(),acc=0;
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
